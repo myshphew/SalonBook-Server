@@ -14,8 +14,11 @@ const schema = z.object({
   MONGODB_URI: z
     .string({ error: "is missing" })
     .regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
-  // Without this key the server still runs, and uploads answer with a clear message.
+  // Without these keys the server still runs, and the parts that need them answer
+  // with a clear message.
   IMGBB_API_KEY: optional(z.string().trim()),
+  STRIPE_SECRET_KEY: optional(z.string().trim()),
+  STRIPE_WEBHOOK_SECRET: optional(z.string().trim()),
 });
 
 const result = schema.safeParse(process.env);
