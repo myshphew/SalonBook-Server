@@ -78,6 +78,10 @@ export const startCheckout: RequestHandler = async (req, res) => {
   res.status(201).json({ url: session.url });
 };
 
+/** 2027-01-02 becomes "Saturday 2 January 2027". */
+const inWords = (date: string) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: "UTC" }).format(new Date(date));
+
 async function createCheckout(req: Request, appointment: Payable) {
   const { _id, serviceId: service, servicePrice, appointmentDate, timeSlot } = appointment;
   const id = _id.toString();
@@ -96,7 +100,7 @@ async function createCheckout(req: Request, appointment: Payable) {
               unit_amount: toCents(servicePrice),
               product_data: {
                 name: service?.serviceName ?? "Salon appointment",
-                description: `Appointment on ${appointmentDate} at ${timeSlot}`,
+                description: `${inWords(appointmentDate)} at ${timeSlot}`,
                 ...(service && { images: [service.image] }),
               },
             },
@@ -104,6 +108,8 @@ async function createCheckout(req: Request, appointment: Payable) {
         ],
         // Cards are paid at once. Slower methods would leave the appointment waiting for days.
         allowed_payment_method_types: ["card"],
+        // Link would add bank payments and Klarna next to the card.
+        wallet_options: { link: { display: "never" } },
         // Otherwise Stripe could show the price in another currency.
         adaptive_pricing: { enabled: false },
         customer_email: customer?.email,

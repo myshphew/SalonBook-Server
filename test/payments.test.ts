@@ -123,6 +123,10 @@ test("Checkout charges the saved price, in cents", async () => {
   assert.equal(params.line_items[0].price_data.unit_amount, 6035);
   assert.equal(params.line_items[0].price_data.currency, "usd");
   assert.equal(params.metadata.appointmentId, appointment.id);
+  // Cards only, and never in another currency.
+  assert.deepEqual(params.allowed_payment_method_types, ["card"]);
+  assert.equal(params.wallet_options.link.display, "never");
+  assert.equal(params.adaptive_pricing.enabled, false);
   assert.equal(params.success_url, `${CLIENT_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}`);
   assert.equal(params.cancel_url, `${CLIENT_URL}/payment/cancel?appointment=${appointment.id}`);
 
