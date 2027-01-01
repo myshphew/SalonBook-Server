@@ -4,6 +4,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { healthRouter } from "./routes/health.js";
+import { uploadsRouter } from "./routes/uploads.js";
 
 // Vercel starts from this file and never runs index.ts. Any route that uses the
 // database must therefore call connectDatabase() first.
@@ -16,6 +17,7 @@ app.use(cors({ origin: env.CLIENT_URL }));
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/health", healthRouter);
+app.use("/uploads", uploadsRouter);
 
 app.use(notFound);
 app.use(errorHandler);
