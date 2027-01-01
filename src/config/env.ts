@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-// Add Stripe and ImgBB keys here when those features are built.
+// An empty line in .env counts as missing.
+const optional = (value: z.ZodType<string>) =>
+  z.preprocess((text) => (text === "" ? undefined : text), value.optional());
+
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   // Browsers send the address without a trailing slash, so drop it to match exactly.
@@ -11,6 +14,8 @@ const schema = z.object({
   MONGODB_URI: z
     .string({ error: "is missing" })
     .regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
+  // Without this key the server still runs, and uploads answer with a clear message.
+  IMGBB_API_KEY: optional(z.string().trim()),
 });
 
 const result = schema.safeParse(process.env);

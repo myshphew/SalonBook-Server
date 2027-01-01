@@ -19,6 +19,11 @@ export async function disconnectDatabase() {
   connection = undefined;
 }
 
-export function isDatabaseConnected() {
-  return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
+/**
+ * Asks the database directly. Mongoose's own status is wrong after Vercel has paused
+ * the server, until the next heartbeat.
+ */
+export async function pingDatabase() {
+  await connectDatabase();
+  await mongoose.connection.db?.command({ ping: 1 }, { timeoutMS: 10_000 });
 }
