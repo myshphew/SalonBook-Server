@@ -3,6 +3,7 @@ import { isValidObjectId, type QueryFilter, type SortOrder } from "mongoose";
 import { z } from "zod";
 import { currentUser } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
+import { activeStatuses, Appointment } from "../models/appointment.js";
 import { categories, Service, serviceStatuses, type ServiceRecord } from "../models/service.js";
 
 // ---- What people may send ----
@@ -141,7 +142,18 @@ export const updateService: RequestHandler = async (req, res) => {
 };
 
 export const deleteService: RequestHandler = async (req, res) => {
-  const service = await Service.findByIdAndDelete(serviceId(req)).lean();
+  const id = serviceId(req);
+  const isInUse = await Appointment.exists({ serviceId: id, status: { $in: activeStatuses } });
+  if (isInUse) {
+    throw new HttpError(
+      409,
+      "This service has pending or confirmed appointments. Deactivate it instead, and nobody new can request it.",
+      undefined,
+      "in_use",
+    );
+  }
+
+  const service = await Service.findByIdAndDelete(id).lean();
   if (!service) throw serviceNotFound();
   res.status(204).end();
 };
