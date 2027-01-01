@@ -5,6 +5,7 @@ import { currentUser } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { activeStatuses, Appointment } from "../models/appointment.js";
 import { categories, Service, serviceStatuses, type ServiceRecord } from "../models/service.js";
+import { contains, pageFields, pageInfo, searchField, skipTo } from "./paging.js";
 
 // ---- What people may send ----
 
@@ -51,12 +52,11 @@ const durations = {
 };
 
 const listQuery = z.object({
-  search: z.string().trim().max(80, "Search with 80 characters or fewer.").optional(),
+  search: searchField,
   category: z.enum(categories, { error: "Choose a category from the list." }).optional(),
   duration: z.enum(["short", "medium", "long"]).optional(),
   sort: z.enum(["newest", "price-asc", "price-desc"]).default("newest"),
-  page: z.coerce.number().int().min(1).max(1000).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(12),
+  ...pageFields(12),
 });
 
 const sorts: Record<z.infer<typeof listQuery>["sort"], Record<string, SortOrder>> = {
@@ -66,26 +66,23 @@ const sorts: Record<z.infer<typeof listQuery>["sort"], Record<string, SortOrder>
   "price-desc": { price: -1, _id: 1 },
 };
 
-/** Search text is matched letter by letter, so ".*" finds only a name that contains ".*". */
-const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 // ---- Reading ----
 
 async function findServices(req: Request, filter: QueryFilter<ServiceRecord>) {
   const { search, category, duration, sort, page, limit } = listQuery.parse(req.query);
-  if (search) filter.serviceName = { $regex: escapePattern(search), $options: "i" };
+  if (search) filter.serviceName = contains(search);
   if (category) filter.category = category;
   if (duration) filter.duration = durations[duration];
 
   const [services, total] = await Promise.all([
     Service.find(filter)
       .sort(sorts[sort])
-      .skip((page - 1) * limit)
+      .skip(skipTo(page, limit))
       .limit(limit)
       .lean(),
     Service.countDocuments(filter),
   ]);
-  return { services, total, page, pages: Math.max(1, Math.ceil(total / limit)) };
+  return { services, ...pageInfo(total, page, limit) };
 }
 
 export const listActiveServices: RequestHandler = async (req, res) => {

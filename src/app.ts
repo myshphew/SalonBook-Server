@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import { adminTransactionsRouter, adminUsersRouter, statsRouter } from "./routes/admin.js";
 import { adminAppointmentsRouter, appointmentsRouter } from "./routes/appointments.js";
 import { healthRouter } from "./routes/health.js";
 import { adminServicesRouter, servicesRouter } from "./routes/services.js";
@@ -25,6 +26,9 @@ app.use("/services", servicesRouter);
 app.use("/admin/services", adminServicesRouter);
 app.use("/appointments", appointmentsRouter);
 app.use("/admin/appointments", adminAppointmentsRouter);
+app.use("/admin/users", adminUsersRouter);
+app.use("/admin/transactions", adminTransactionsRouter);
+app.use("/stats", statsRouter);
 app.use("/uploads", uploadsRouter);
 
 app.use(notFound);

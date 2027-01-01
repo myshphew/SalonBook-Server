@@ -1,5 +1,5 @@
 import type { Request, RequestHandler } from "express";
-import { isValidObjectId, type QueryFilter, type Types } from "mongoose";
+import { isValidObjectId, type QueryFilter, type SortOrder, type Types } from "mongoose";
 import { z } from "zod";
 import { bookableDates, timeSlots } from "../config/salon.js";
 import { closeCheckout } from "../config/stripe.js";
@@ -17,6 +17,7 @@ import { isDuplicate } from "../models/duplicate.js";
 import { Service, type ServiceRecord } from "../models/service.js";
 import { Transaction } from "../models/transaction.js";
 import type { UserRecord } from "../models/user.js";
+import { pageFields, pageInfo, skipTo } from "./paging.js";
 
 // ---- What people may send ----
 
@@ -39,8 +40,7 @@ const newAppointment = z.object({
 
 const listQuery = z.object({
   status: z.enum(appointmentStatuses, { error: "Choose a status from the list." }).optional(),
-  page: z.coerce.number().int().min(1).max(1000).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(10),
+  ...pageFields(10),
 });
 
 // ---- Time slots ----
@@ -151,25 +151,33 @@ export async function findAppointment(filter: QueryFilter<AppointmentRecord>) {
   return result;
 }
 
+/** Newest requests first, unless another order is given. */
+export async function readAppointments(
+  filter: QueryFilter<AppointmentRecord>,
+  {
+    sort = { createdAt: -1, _id: -1 },
+    skip = 0,
+    limit,
+  }: { sort?: Record<string, SortOrder>; skip?: number; limit: number },
+) {
+  const appointments = await Appointment.find(filter)
+    .sort(sort)
+    .skip(skip)
+    .limit(limit)
+    .populate(joins)
+    .lean<Joined[]>();
+  return present(appointments);
+}
+
 async function findAppointments(req: Request, filter: QueryFilter<AppointmentRecord>) {
   const { status, page, limit } = listQuery.parse(req.query);
   if (status) filter.status = status;
 
   const [appointments, total] = await Promise.all([
-    Appointment.find(filter)
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate(joins)
-      .lean<Joined[]>(),
+    readAppointments(filter, { skip: skipTo(page, limit), limit }),
     Appointment.countDocuments(filter),
   ]);
-  return {
-    appointments: await present(appointments),
-    total,
-    page,
-    pages: Math.max(1, Math.ceil(total / limit)),
-  };
+  return { appointments, ...pageInfo(total, page, limit) };
 }
 
 /** The same answer for a missing appointment and for somebody else's. */
