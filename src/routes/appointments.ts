@@ -12,6 +12,7 @@ import {
 import { getAppointmentByCheckout, startCheckout } from "../controllers/checkout.js";
 import { requireRole, verifyToken } from "../middleware/auth.js";
 import { requireDatabase } from "../middleware/database.js";
+import { limitCheckout, limitRequests } from "../middleware/limits.js";
 
 /** A customer's own appointments. Admins can't request any. */
 export const appointmentsRouter = Router();
@@ -19,10 +20,10 @@ appointmentsRouter.use(requireDatabase, verifyToken, requireRole("customer"));
 
 appointmentsRouter.get("/slots", listSlots);
 appointmentsRouter.get("/", listOwnAppointments);
-appointmentsRouter.post("/", requestAppointment);
+appointmentsRouter.post("/", limitRequests, requestAppointment);
 appointmentsRouter.get("/:id", getOwnAppointment);
 appointmentsRouter.patch("/:id/cancel", cancelOwnAppointment);
-appointmentsRouter.post("/:id/checkout", startCheckout);
+appointmentsRouter.post("/:id/checkout", limitCheckout, startCheckout);
 appointmentsRouter.get("/checkout/:sessionId", getAppointmentByCheckout);
 
 /** Everybody's appointments. */

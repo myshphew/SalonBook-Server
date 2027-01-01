@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { before, beforeEach, test } from "node:test";
 import { Types } from "mongoose";
-import { cleanUp, createUser, request } from "./helpers.js";
+import { cleanUp, createUser, request, resetLimits } from "./helpers.js";
 
 const { Appointment } = await import("../src/models/appointment.js");
 const { Service } = await import("../src/models/service.js");
@@ -42,6 +42,8 @@ const ask = (token: string | undefined, body: Record<string, unknown> = {}) =>
     },
   });
 const patch = (path: string, token?: string) => request(path, { method: "PATCH", token });
+
+beforeEach(async () => void (await resetLimits()));
 
 before(async () => {
   // Active only while the tests run, and only ever in salonbook-test.

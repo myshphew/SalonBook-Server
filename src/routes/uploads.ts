@@ -4,6 +4,7 @@ import { isSupportedImage, MAX_IMAGE_BYTES, uploadImage } from "../config/images
 import { requireRole, verifyToken } from "../middleware/auth.js";
 import { requireDatabase } from "../middleware/database.js";
 import { HttpError } from "../middleware/errors.js";
+import { limitUploads } from "../middleware/limits.js";
 
 const parseForm = multer({
   storage: multer.memoryStorage(),
@@ -40,5 +41,5 @@ export const uploadsRouter = Router();
 
 // Check who is asking before reading the file.
 uploadsRouter.use(requireDatabase, verifyToken);
-uploadsRouter.post("/profile", readImage, saveImage);
-uploadsRouter.post("/service", requireRole("admin"), readImage, saveImage);
+uploadsRouter.post("/profile", limitUploads, readImage, saveImage);
+uploadsRouter.post("/service", requireRole("admin"), limitUploads, readImage, saveImage);

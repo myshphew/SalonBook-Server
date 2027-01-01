@@ -45,8 +45,15 @@ export function cleanUp(task: () => Promise<unknown>) {
   cleanups.push(task);
 }
 
+/** One test file shares a few accounts, so clear their counts before they reach a limit. */
+export const resetLimits = () =>
+  mongoose.connection
+    .collection<{ _id: string }>("requestCounts")
+    .deleteMany({ _id: { $in: userIds.flatMap((id) => ["appointments", "checkout", "uploads"].map((name) => `${name}:${id.toString()}`)) } });
+
 after(async () => {
   for (const task of cleanups) await task();
+  await resetLimits();
   await User.deleteMany({ _id: { $in: userIds } });
   server.close();
   client.close();
