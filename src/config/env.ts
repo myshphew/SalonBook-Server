@@ -3,7 +3,11 @@ import { z } from "zod";
 // Add Stripe and ImgBB keys here when those features are built.
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
-  CLIENT_URL: z.url().default("http://localhost:3000"),
+  // Browsers send the address without a trailing slash, so drop it to match exactly.
+  CLIENT_URL: z
+    .url({ protocol: /^https?$/, error: "must be a full address, such as http://localhost:3000" })
+    .default("http://localhost:3000")
+    .transform((url) => new URL(url).origin),
   MONGODB_URI: z
     .string({ error: "is missing" })
     .regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
