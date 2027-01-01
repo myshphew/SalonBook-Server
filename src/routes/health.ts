@@ -1,18 +1,14 @@
 import { Router } from "express";
-import { connectDatabase, isDatabaseConnected } from "../config/db.js";
+import { pingDatabase } from "../config/db.js";
 
 export const healthRouter = Router();
 
 healthRouter.get("/", async (_req, res) => {
   try {
-    await connectDatabase();
+    await pingDatabase();
+    res.json({ status: "ok", database: "connected" });
   } catch (error) {
-    console.error("Couldn't connect to MongoDB:", error instanceof Error ? error.message : error);
+    console.error("Couldn't reach MongoDB:", error instanceof Error ? error.message : error);
+    res.status(503).json({ status: "unavailable", database: "disconnected" });
   }
-
-  const connected = isDatabaseConnected();
-  res.status(connected ? 200 : 503).json({
-    status: connected ? "ok" : "unavailable",
-    database: connected ? "connected" : "disconnected",
-  });
 });
