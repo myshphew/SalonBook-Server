@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { afterEach, mock, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { Types } from "mongoose";
-import { API_URL, CLIENT_URL, cleanUp, createUser, request, WEBHOOK_SECRET } from "./helpers.js";
+import { API_URL, CLIENT_URL, cleanUp, createUser, request, resetLimits, WEBHOOK_SECRET } from "./helpers.js";
 
 const { stripe } = await import("../src/config/stripe.js");
 const { addDays, bookableDates } = await import("../src/config/salon.js");
@@ -106,6 +106,8 @@ async function sendEvent(
 }
 
 // ---- Checkout ----
+
+beforeEach(async () => void (await resetLimits()));
 
 test("Checkout charges the saved price, in cents", async () => {
   const appointment = await book();

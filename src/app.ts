@@ -14,6 +14,9 @@ import { webhooksRouter } from "./routes/webhooks.js";
 // database must therefore call connectDatabase() first.
 export const app = express();
 
+// Vercel puts one proxy in front, so req.ip is the visitor and not the proxy.
+app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL }));
 
