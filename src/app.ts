@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import { adminAppointmentsRouter, appointmentsRouter } from "./routes/appointments.js";
 import { healthRouter } from "./routes/health.js";
 import { adminServicesRouter, servicesRouter } from "./routes/services.js";
 import { uploadsRouter } from "./routes/uploads.js";
@@ -20,6 +21,8 @@ app.use(express.json({ limit: "100kb" }));
 app.use("/health", healthRouter);
 app.use("/services", servicesRouter);
 app.use("/admin/services", adminServicesRouter);
+app.use("/appointments", appointmentsRouter);
+app.use("/admin/appointments", adminAppointmentsRouter);
 app.use("/uploads", uploadsRouter);
 
 app.use(notFound);
