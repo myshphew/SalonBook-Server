@@ -7,6 +7,8 @@ export class HttpError extends Error {
     public readonly status: number,
     message: string,
     public readonly field?: string,
+    /** Lets the client tell two errors with the same status apart. */
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -16,7 +18,7 @@ export const notFound: RequestHandler = () => {
   throw new HttpError(404, "This address doesn't exist.");
 };
 
-// Every error leaves the API in the same shape: { message, field? }
+// Every error leaves the API in the same shape: { message, field?, code? }
 export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) {
     next(error);
@@ -24,7 +26,9 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   }
 
   if (error instanceof HttpError) {
-    res.status(error.status).json({ message: error.message, field: error.field });
+    res
+      .status(error.status)
+      .json({ message: error.message, field: error.field, code: error.code });
     return;
   }
 
