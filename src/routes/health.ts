@@ -1,9 +1,15 @@
 import { Router } from "express";
-import { isDatabaseConnected } from "../config/db.js";
+import { connectDatabase, isDatabaseConnected } from "../config/db.js";
 
 export const healthRouter = Router();
 
-healthRouter.get("/", (_req, res) => {
+healthRouter.get("/", async (_req, res) => {
+  try {
+    await connectDatabase();
+  } catch (error) {
+    console.error("Couldn't connect to MongoDB:", error instanceof Error ? error.message : error);
+  }
+
   const connected = isDatabaseConnected();
   res.status(connected ? 200 : 503).json({
     status: connected ? "ok" : "unavailable",
