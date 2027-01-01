@@ -9,6 +9,7 @@ import {
   listSlots,
   requestAppointment,
 } from "../controllers/appointments.js";
+import { getAppointmentByCheckout, startCheckout } from "../controllers/checkout.js";
 import { requireRole, verifyToken } from "../middleware/auth.js";
 import { requireDatabase } from "../middleware/database.js";
 
@@ -21,6 +22,8 @@ appointmentsRouter.get("/", listOwnAppointments);
 appointmentsRouter.post("/", requestAppointment);
 appointmentsRouter.get("/:id", getOwnAppointment);
 appointmentsRouter.patch("/:id/cancel", cancelOwnAppointment);
+appointmentsRouter.post("/:id/checkout", startCheckout);
+appointmentsRouter.get("/checkout/:sessionId", getAppointmentByCheckout);
 
 /** Everybody's appointments. */
 export const adminAppointmentsRouter = Router();

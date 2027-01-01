@@ -7,6 +7,7 @@ import { adminAppointmentsRouter, appointmentsRouter } from "./routes/appointmen
 import { healthRouter } from "./routes/health.js";
 import { adminServicesRouter, servicesRouter } from "./routes/services.js";
 import { uploadsRouter } from "./routes/uploads.js";
+import { webhooksRouter } from "./routes/webhooks.js";
 
 // Vercel starts from this file and never runs index.ts. Any route that uses the
 // database must therefore call connectDatabase() first.
@@ -15,7 +16,8 @@ export const app = express();
 app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL }));
 
-// The Stripe webhook must be added above this line, because it needs the raw body.
+// Above the next line, because the Stripe signature covers the raw body.
+app.use("/webhooks", webhooksRouter);
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/health", healthRouter);

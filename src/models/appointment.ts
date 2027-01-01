@@ -1,4 +1,5 @@
 import { model, Schema, type InferSchemaType, type Types } from "mongoose";
+import { runOnce } from "../config/run-once.js";
 import { timeSlots } from "../config/salon.js";
 
 export const appointmentStatuses = ["pending", "confirmed", "cancelled"] as const;
@@ -18,7 +19,10 @@ const schema = new Schema(
     /** US dollars, copied from the service when the request was sent. */
     servicePrice: { type: Number, required: true },
     status: { type: String, enum: appointmentStatuses, default: "pending" },
+    /** Only the Stripe webhook changes this. */
     paymentStatus: { type: String, enum: ["unpaid", "paid"], default: "unpaid" },
+    /** The latest Stripe Checkout page. Left out of every answer unless asked for. */
+    checkoutSessionId: { type: String, select: false },
   },
   // prepareAppointments() below creates the indexes.
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false, autoIndex: false },
@@ -37,17 +41,10 @@ schema.index(
 schema.index({ customerId: 1, createdAt: -1 });
 schema.index({ status: 1, createdAt: -1 });
 schema.index({ serviceId: 1, status: 1 });
+schema.index({ checkoutSessionId: 1 }, { sparse: true });
 
 export type AppointmentRecord = InferSchemaType<typeof schema> & { _id: Types.ObjectId };
 export const Appointment = model("Appointment", schema, "appointments");
 
-let prepared: Promise<unknown> | undefined;
-
 /** Call before saving a request. Without the unique index, a slot could be taken twice. */
-export async function prepareAppointments() {
-  prepared ??= Appointment.createIndexes().catch((error) => {
-    prepared = undefined;
-    throw error;
-  });
-  await prepared;
-}
+export const prepareAppointments = runOnce(() => Appointment.createIndexes());

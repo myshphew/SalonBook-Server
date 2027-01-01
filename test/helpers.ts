@@ -20,6 +20,10 @@ await new Promise<void>((resolve) => client.listen(0, "127.0.0.1", resolve));
 export const CLIENT_URL = `http://127.0.0.1:${(client.address() as AddressInfo).port}`;
 process.env.CLIENT_URL = CLIENT_URL;
 process.env.IMGBB_API_KEY = "test-key";
+// Made up, so a test that forgets to replace a Stripe call can't reach a real account.
+process.env.STRIPE_SECRET_KEY = "sk_test_made_up";
+export const WEBHOOK_SECRET = "whsec_made_up";
+process.env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
 
 // Imported after the settings above, because the app reads them when it loads.
 const { app } = await import("../src/app.js");

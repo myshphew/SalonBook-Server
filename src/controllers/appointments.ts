@@ -1,7 +1,8 @@
 import type { Request, RequestHandler } from "express";
-import { isValidObjectId, mongo, type QueryFilter, type Types } from "mongoose";
+import { isValidObjectId, type QueryFilter, type Types } from "mongoose";
 import { z } from "zod";
 import { bookableDates, timeSlots } from "../config/salon.js";
+import { closeCheckout } from "../config/stripe.js";
 import { currentUser } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import {
@@ -12,7 +13,9 @@ import {
   type AppointmentRecord,
   type AppointmentStatus,
 } from "../models/appointment.js";
+import { isDuplicate } from "../models/duplicate.js";
 import { Service, type ServiceRecord } from "../models/service.js";
+import { Transaction } from "../models/transaction.js";
 import type { UserRecord } from "../models/user.js";
 
 // ---- What people may send ----
@@ -108,8 +111,6 @@ export const requestAppointment: RequestHandler = async (req, res) => {
   }
 };
 
-const isDuplicate = (error: unknown) => error instanceof mongo.MongoServerError && error.code === 11000;
-
 // ---- Reading ----
 
 type Joined = Omit<AppointmentRecord, "serviceId" | "customerId"> & {
@@ -122,17 +123,32 @@ const joins = [
   { path: "customerId", select: "name email image phone" },
 ];
 
-/** The service is null when the admin has deleted it since. */
-const present = ({ serviceId: service, customerId: customer, ...rest }: Joined) => ({
-  ...rest,
-  service,
-  customer,
-});
+/**
+ * Adds when each one was paid, and gives the joined records plain names.
+ * The service is null when the admin has deleted it since.
+ */
+async function present(appointments: Joined[]) {
+  const paid = appointments.filter(({ paymentStatus }) => paymentStatus === "paid");
+  const payments = paid.length
+    ? await Transaction.find({ appointmentId: { $in: paid.map(({ _id }) => _id) }, status: "paid" })
+        .select("appointmentId createdAt")
+        .lean()
+    : [];
+  const paidAt = new Map(payments.map((item) => [item.appointmentId.toString(), item.createdAt]));
 
-async function findAppointment(filter: QueryFilter<AppointmentRecord>) {
+  return appointments.map(({ serviceId: service, customerId: customer, ...rest }) => ({
+    ...rest,
+    service,
+    customer,
+    paidAt: paidAt.get(rest._id.toString()),
+  }));
+}
+
+export async function findAppointment(filter: QueryFilter<AppointmentRecord>) {
   const appointment = await Appointment.findOne(filter).populate(joins).lean<Joined>();
-  if (!appointment) throw appointmentNotFound();
-  return present(appointment);
+  const [result] = appointment ? await present([appointment]) : [];
+  if (!result) throw appointmentNotFound();
+  return result;
 }
 
 async function findAppointments(req: Request, filter: QueryFilter<AppointmentRecord>) {
@@ -149,7 +165,7 @@ async function findAppointments(req: Request, filter: QueryFilter<AppointmentRec
     Appointment.countDocuments(filter),
   ]);
   return {
-    appointments: appointments.map(present),
+    appointments: await present(appointments),
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
@@ -157,7 +173,7 @@ async function findAppointments(req: Request, filter: QueryFilter<AppointmentRec
 }
 
 /** The same answer for a missing appointment and for somebody else's. */
-const appointmentNotFound = () => new HttpError(404, "We couldn't find that appointment.");
+export const appointmentNotFound = () => new HttpError(404, "We couldn't find that appointment.");
 
 function appointmentId(req: Request) {
   const { id } = req.params;
@@ -166,7 +182,10 @@ function appointmentId(req: Request) {
 }
 
 /** Limits a customer to their own appointments, using the ID from the token. */
-const ownAppointment = (req: Request) => ({ _id: appointmentId(req), customerId: currentUser(req).id });
+export const ownAppointment = (req: Request) => ({
+  _id: appointmentId(req),
+  customerId: currentUser(req).id,
+});
 
 export const listOwnAppointments: RequestHandler = async (req, res) => {
   res.json(await findAppointments(req, { customerId: currentUser(req).id }));
@@ -223,7 +242,14 @@ async function changeStatus(
   const changed = await Appointment.findOneAndUpdate(
     { ...filter, status: { $in: from } },
     { $set: { status: to } },
-  ).lean();
+  )
+    .select("+checkoutSessionId")
+    .lean();
+
+  // Otherwise the customer could still pay for a cancelled appointment.
+  if (changed?.checkoutSessionId && to === "cancelled" && changed.paymentStatus === "unpaid") {
+    await closeCheckout(changed.checkoutSessionId);
+  }
 
   const appointment = await findAppointment(filter);
   if (!changed) {
